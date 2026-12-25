@@ -1,0 +1,17 @@
+{
+  "name": "job-portal",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Job Portal and Recruitment Management System — PostgreSQL + Node.js (Express) + React",
+  "scripts": {
+    "setup": "npm install --prefix server && npm install --prefix client",
+    "db:create": "createdb job_portal",
+    "db:reset": "psql -d job_portal -v ON_ERROR_STOP=1 -q -f database/schema.sql -f database/seed.sql",
+    "db:queries": "psql -d job_portal -f database/queries.sql",
+    "build": "npm run build --prefix client",
+    "start": "npm start --prefix server",
+    "dev:server": "npm run dev --prefix server",
+    "dev:client": "npm run dev --prefix client",
+    "test": "npm test --prefix server"
+  }
+}

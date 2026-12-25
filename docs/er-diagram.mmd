@@ -1,0 +1,141 @@
+erDiagram
+    USERS ||--o| JOB_SEEKERS : "is a"
+    USERS ||--o| EMPLOYERS : "is a"
+    COMPANIES ||--|{ EMPLOYERS : "employs"
+    COMPANIES ||--o{ JOBS : "offers"
+    EMPLOYERS ||--o{ JOBS : "posts"
+    CATEGORIES ||--o{ JOBS : "groups"
+    JOBS ||--o{ JOB_SKILLS : "requires"
+    SKILLS ||--o{ JOB_SKILLS : "is required in"
+    JOB_SEEKERS ||--o{ SEEKER_SKILLS : "has"
+    SKILLS ||--o{ SEEKER_SKILLS : "is held in"
+    JOB_SEEKERS ||--o{ RESUMES : "uploads"
+    JOB_SEEKERS ||--o{ APPLICATIONS : "submits"
+    JOBS ||--o{ APPLICATIONS : "receives"
+    RESUMES ||--o{ APPLICATIONS : "is attached to"
+    APPLICATION_STATUSES ||--o{ APPLICATIONS : "current status of"
+    APPLICATIONS ||--|{ APPLICATION_STATUS_HISTORY : "has history"
+    APPLICATION_STATUSES ||--o{ APPLICATION_STATUS_HISTORY : "new status"
+    USERS ||--o{ APPLICATION_STATUS_HISTORY : "changed by"
+    APPLICATION_STATUSES ||--o{ STATUS_TRANSITIONS : "allowed moves"
+    APPLICATIONS ||--o{ INTERVIEWS : "has"
+
+    USERS {
+        int user_id PK
+        varchar email UK
+        text password_hash
+        varchar role "job_seeker | employer"
+        timestamptz created_at
+    }
+    COMPANIES {
+        int company_id PK
+        varchar name UK
+        varchar industry
+        varchar city
+        varchar website
+        text description
+        timestamptz created_at
+    }
+    EMPLOYERS {
+        int user_id PK,FK
+        int company_id FK
+        varchar full_name
+        varchar position
+    }
+    JOB_SEEKERS {
+        int user_id PK,FK
+        varchar first_name
+        varchar last_name
+        varchar phone
+        varchar city
+        varchar headline
+        text about
+        varchar education
+        int experience_years "0..60"
+        timestamptz updated_at
+    }
+    SKILLS {
+        int skill_id PK
+        varchar name UK
+    }
+    SEEKER_SKILLS {
+        int seeker_id PK,FK
+        int skill_id PK,FK
+    }
+    CATEGORIES {
+        int category_id PK
+        varchar name UK
+    }
+    JOBS {
+        int job_id PK
+        int company_id FK
+        int posted_by FK "employer of the same company"
+        int category_id FK
+        varchar title
+        text description
+        varchar city
+        varchar employment_type "full_time | part_time | contract | internship"
+        varchar work_mode "onsite | remote | hybrid"
+        numeric salary_min
+        numeric salary_max "salary_max >= salary_min"
+        int experience_required
+        varchar status "open | closed"
+        date deadline
+        timestamptz created_at
+    }
+    JOB_SKILLS {
+        int job_id PK,FK
+        int skill_id PK,FK
+    }
+    RESUMES {
+        int resume_id PK
+        int seeker_id FK
+        varchar title
+        varchar original_name
+        varchar mime_type "application/pdf"
+        int size_bytes "max 5 MB"
+        bytea file_data
+        timestamptz uploaded_at
+    }
+    APPLICATION_STATUSES {
+        varchar status PK
+        varchar label
+        int sort_order UK
+        boolean is_final
+    }
+    STATUS_TRANSITIONS {
+        varchar from_status PK,FK
+        varchar to_status PK,FK
+    }
+    APPLICATIONS {
+        int application_id PK
+        int job_id FK "UNIQUE (job_id, seeker_id)"
+        int seeker_id FK
+        int resume_id FK "must belong to seeker_id"
+        text cover_letter
+        varchar status FK
+        timestamptz applied_at
+        timestamptz updated_at
+    }
+    APPLICATION_STATUS_HISTORY {
+        int history_id PK
+        int application_id FK
+        varchar old_status FK "NULL on first entry"
+        varchar new_status FK
+        int changed_by FK
+        text note
+        timestamptz changed_at
+    }
+    INTERVIEWS {
+        int interview_id PK
+        int application_id FK
+        timestamptz scheduled_at
+        int duration_minutes "15..480"
+        varchar mode "online | onsite | phone"
+        varchar location
+        varchar interviewer_name
+        varchar status "scheduled | completed | cancelled"
+        text feedback
+        smallint rating "1..5"
+        timestamptz created_at
+    }
