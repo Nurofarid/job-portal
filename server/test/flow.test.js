@@ -234,4 +234,27 @@ await step('13. closing the job stops new applications', async () => {
   assert.equal(r.status, 400);
 });
 
+await step('14. SQL injection attempts do nothing (parameterized queries)', async () => {
+  // classic login bypass: would log in as anyone if the SQL were built by gluing strings together
+  const login = await api('POST', '/auth/login', { body: { email: "' OR '1'='1' --", password: "' OR '1'='1" } });
+  assert.equal(login.status, 401);
+  // trying to drop a table through the search box: treated as plain text to search for
+  const search = await api('GET', `/jobs?q=${encodeURIComponent("'; DROP TABLE users; --")}`);
+  assert.equal(search.status, 200);
+  assert.equal(search.data.length, 0);
+  // the users table is still there and login still works
+  const ok = await api('POST', '/auth/login', { body: { email: `seeker${stamp}@mail.kg`, password: 'secret123' } });
+  assert.equal(ok.status, 200);
+  // an id that is not a number is rejected before it reaches the database
+  assert.equal((await api('GET', '/jobs/1%20OR%201=1')).status, 400);
+});
+
+await step('15. security headers are set and protected pages need a valid token', async () => {
+  const res = await fetch(`${BASE}/health`);
+  assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
+  assert.ok(res.headers.get('content-security-policy'));
+  assert.equal((await api('GET', '/applications/mine')).status, 401);
+  assert.equal((await api('GET', '/applications/mine', { token: 'fake.token.value' })).status, 401);
+});
+
 console.log(`\nAll ${passed} checks passed.`);

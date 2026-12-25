@@ -1,12 +1,25 @@
 // Registration and login for job seekers and companies.
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
+import { rateLimit } from 'express-rate-limit';
 import { query, withTransaction } from '../db.js';
 import { asyncRoute, HttpError } from '../errors.js';
 import { requireAuth, signToken } from '../middleware/auth.js';
 import { checkEmail, checkPassword, clean, requireFields, toInt } from '../validate.js';
 
 const router = Router();
+
+// Brute-force protection: after 10 wrong passwords from the same computer
+// within 15 minutes, login is blocked for the rest of that window.
+// Successful logins are not counted.
+const loginLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 10,
+  skipSuccessfulRequests: true,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  message: { error: 'Too many failed login attempts. Please wait 15 minutes and try again.' },
+});
 
 // POST /api/auth/register/seeker — creates a user and a job seeker profile together
 router.post('/register/seeker', asyncRoute(async (req, res) => {
@@ -60,7 +73,7 @@ router.post('/register/company', asyncRoute(async (req, res) => {
 }));
 
 // POST /api/auth/login
-router.post('/login', asyncRoute(async (req, res) => {
+router.post('/login', loginLimiter, asyncRoute(async (req, res) => {
   requireFields(req.body, ['email', 'password']);
   const email = String(req.body.email).trim().toLowerCase();
   const { rows: [user] } = await query(

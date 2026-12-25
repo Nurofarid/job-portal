@@ -115,6 +115,28 @@ JOIN jobs         j ON j.job_id         = a.job_id
 WHERE i.status = 'scheduled'
 ORDER BY i.scheduled_at;
 
+-- 13a. CTE + window function: rank each company's jobs by number of applications
+WITH job_counts AS (
+    SELECT j.company_id, j.title, COUNT(a.application_id) AS applications
+    FROM jobs j
+    LEFT JOIN applications a ON a.job_id = j.job_id
+    GROUP BY j.job_id
+)
+SELECT c.name AS company, jc.title, jc.applications,
+       RANK() OVER (PARTITION BY jc.company_id ORDER BY jc.applications DESC) AS rank_in_company
+FROM job_counts jc
+JOIN companies c ON c.company_id = jc.company_id
+ORDER BY c.name, rank_in_company;
+
+-- 13b. CASE: label every job by its salary level
+SELECT title, salary_max,
+       CASE WHEN salary_max IS NULL  THEN 'Not specified'
+            WHEN salary_max >= 2000  THEN 'High'
+            WHEN salary_max >= 1000  THEN 'Medium'
+            ELSE 'Entry' END AS salary_level
+FROM jobs
+ORDER BY salary_max DESC NULLS LAST;
+
 -- 14. TRANSACTION: submit an application = 2 inserts that must both succeed
 --     (Timur applies to job 4 with his resume 6)
 BEGIN;

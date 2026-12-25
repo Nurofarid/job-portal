@@ -16,12 +16,15 @@ A web application that connects **job seekers** and **employers**. Companies reg
 4. [ER diagram](#er-diagram)
 5. [Database design](#database-design)
 6. [Business rules enforced by the database](#business-rules-enforced-by-the-database)
-7. [Project structure](#project-structure)
-8. [How to run it](#how-to-run-it)
-9. [Sample accounts](#sample-accounts)
-10. [API endpoints](#api-endpoints)
-11. [Testing](#testing)
-12. [Screenshots](#screenshots)
+7. [Security](#security)
+8. [Backups](#backups)
+9. [Course labs used in this project](#course-labs-used-in-this-project)
+10. [Project structure](#project-structure)
+11. [How to run it](#how-to-run-it)
+12. [Sample accounts](#sample-accounts)
+13. [API endpoints](#api-endpoints)
+14. [Testing](#testing)
+15. [Screenshots](#screenshots)
 
 ---
 
@@ -55,6 +58,7 @@ A web application that connects **job seekers** and **employers**. Companies reg
 | Backend (API) | **Node.js + Express** | Receives requests from the website and runs plain SQL queries with the `pg` library (no ORM, so the SQL is visible) |
 | Frontend | **React + Vite** | The website people click on |
 | Login | **bcrypt + JWT** | Passwords are stored only as hashes. After login the browser gets a signed token (a JSON Web Token) that proves who you are |
+| Security | **helmet + express-rate-limit** | Safe browser headers; blocks password guessing on the login form |
 | File upload | **multer** | Receives the PDF resume and passes its bytes to the database |
 
 ---
@@ -76,6 +80,8 @@ A web application that connects **job seekers** and **employers**. Companies reg
 | History of status changes | Table `application_status_history`. Every change is written in the same transaction as the status update |
 | Real database, not static data | Every page reads from and writes to PostgreSQL through the API |
 | Defense scenario | [`docs/defense-guide.md`](docs/defense-guide.md): a step-by-step script |
+| Protection against SQL injection and attacks | See [Security](#security) |
+| Backup and restore | `npm run db:backup`, `npm run db:restore`, automatic daily backup. See [Backups](#backups) |
 
 ---
 
@@ -167,16 +173,81 @@ Statuses could have been plain text with a `CHECK`. Putting them in `application
 
 ---
 
+## Security
+
+**SQL injection** happens when a hacker types SQL code into a form (for example `' OR '1'='1` as a password) and the program glues that text straight into its query, so the database runs the hacker's code. This project is protected against it:
+
+| Protection | How it works here |
+|------------|-------------------|
+| **Parameterized queries** | Every query sends values separately from the SQL text, as `$1`, `$2` … (for example `WHERE email = $1`). PostgreSQL always treats them as **data, never as code**. Not a single query builds SQL by gluing user input into the text. Even the search filter only adds fixed pieces like `j.city ILIKE $3`; the value itself is still a parameter |
+| **Input checks** | Ids must be whole numbers, emails must look like emails, statuses and types must be from a fixed list (`server/src/validate.js`). Bad input is refused before it reaches the database |
+| **Database constraints** | Even if the code had a bug, `CHECK`, `UNIQUE`, `FOREIGN KEY` and the status trigger still stop invalid data |
+| **Passwords** | Stored only as **bcrypt hashes** (one-way, with salt). Even someone who reads the database can't see the passwords |
+| **Login tokens (JWT)** | After login the server signs a token with a secret key (`JWT_SECRET`). A fake or changed token is rejected. Tokens expire after 7 days |
+| **Roles and ownership** | Every protected route checks the role (job seeker / employer) **and** ownership in SQL: an employer sees only applications to their own company's jobs, a job seeker only their own. Another company gets "not found" |
+| **Brute-force protection** | After 10 wrong passwords from the same computer within 15 minutes, login is blocked for that window |
+| **File upload** | Only PDF, max 5 MB, and the server checks that the file really starts with `%PDF`, not just its name |
+| **Security headers** | `helmet` adds headers such as Content-Security-Policy and X-Content-Type-Options, which make attacks like cross-site scripting harder |
+| **Secrets outside the code** | The database address and `JWT_SECRET` are in `server/.env`, which is listed in `.gitignore` and never uploaded to GitHub |
+
+The automatic test tries real attacks and checks that they fail: `' OR '1'='1' --` as a login, `'; DROP TABLE users; --` in the search box, an id like `1 OR 1=1`, and a fake token.
+
+---
+
+## Backups
+
+| Command | What it does |
+|---------|--------------|
+| `npm run db:backup` | Makes a full backup now with `pg_dump`, e.g. `backups/job_portal_2026-12-25_14-30-00.dump`, checks that it can be read, and deletes backups older than 7 days |
+| `npm run db:schedule-backup` | Turns on an **automatic backup every day at 02:00** (with `cron`). The log goes to `backups/backup.log`. Turn it off with `npm run db:schedule-backup -- off`, and check it with `crontab -l` |
+| `npm run db:restore` | Restores the newest backup with `pg_restore`, in one transaction. To restore a chosen file: `npm run db:restore -- backups/FILE.dump` |
+
+So the answer to *"how often does the system make a backup?"* is: **automatically once a day at 02:00, keeping the last 7 days**, plus a manual backup any time, for example right before a big change or the defense.
+
+- The backup is in PostgreSQL's **custom format** (`-Fc`): compressed, and it can restore everything or a single table. It includes the tables, data, constraints, indexes, the trigger, and the uploaded resumes, because they are stored in the database.
+- Between backups, PostgreSQL itself protects committed data with its **write-ahead log (WAL)**. After a crash or power cut, every committed transaction is still there. This is the *Durability* in ACID.
+- The `backups/` folder is in `.gitignore`, because backups contain personal data and password hashes and must not go to GitHub.
+
+---
+
+## Course labs used in this project
+
+Every lab of the course is used somewhere in the project. The labs are in my repository [psql-practice](https://github.com/Nurofarid/psql-practice).
+
+| Lab | Topic | Where it is used in the Job Portal |
+|-----|-------|------------------------------------|
+| 03 | Basic psql commands | Working with `job_portal` in `psql`; `\dt`, `\d applications` during the defense |
+| 04 | First SQL query | `SELECT … WHERE … ORDER BY … LIMIT` in the job search |
+| 05 | Databases | `createdb job_portal` (`npm run db:create`) |
+| 06 | Tables, data types, constraints | `schema.sql`: `VARCHAR`, `NUMERIC`, `DATE`, `TIMESTAMPTZ`, `BYTEA`, `BOOLEAN`; `NOT NULL`, `CHECK`, `DEFAULT`, `UNIQUE` |
+| 07 | Primary keys | `SERIAL` primary keys in every table; composite keys in `seeker_skills`, `job_skills`, `status_transitions`; PK = FK in `job_seekers`, `employers` |
+| 08 | Foreign keys and relationships | 22 foreign keys, `ON DELETE CASCADE`; 1:1, 1:N, M:N with junction tables; composite FKs |
+| 09 | Database design basics | ER diagrams, normalization to 3NF, lookup tables |
+| 10 | Viewing database structure | `\d`, `information_schema` / `pg_constraint` to show tables and keys at the defense |
+| 11 | Basic data operations | `INSERT`, `UPDATE`, `DELETE` in every API route; `seed.sql` |
+| 12 | Querying data | `ILIKE` search, filters, `IN`, `EXISTS`, `CASE`, `COALESCE` |
+| 13 | Aggregate functions | Reports: `COUNT`, `AVG`, `MAX`, `COUNT … FILTER`, `STRING_AGG`, `GROUP BY`, `HAVING` |
+| 14 | Joining tables | `INNER JOIN` in lists and details, `LEFT JOIN` in reports (to keep zero counts) |
+| 15 | Advanced querying | Subqueries (scalar, `EXISTS`, in `FROM`), CTE with `RANK() OVER` (`queries.sql` 13a) |
+| 16 | Transactions and ACID | `withTransaction()` (`BEGIN` / `COMMIT` / `ROLLBACK`), `SELECT … FOR UPDATE` / `FOR SHARE` |
+| 17 | Data import/export and backup | `pg_dump` / `pg_restore` backup scripts, daily automatic backup, old backups deleted |
+
+---
+
 ## Project structure
 
 ```
 job-portal/
 ├── README.md
-├── package.json            shortcuts: npm run setup / db:reset / build / start / test
+├── package.json            shortcuts: npm run setup / db:reset / db:backup / build / start / test
 ├── database/
 │   ├── schema.sql          tables, keys, constraints, trigger, indexes, reference data
 │   ├── seed.sql            sample companies, jobs, candidates, applications
-│   └── queries.sql         the key SQL: JOINs, GROUP BY, subqueries, transactions, expected errors
+│   └── queries.sql         the key SQL: JOINs, GROUP BY, subqueries, CTE, transactions, expected errors
+├── scripts/
+│   ├── backup.sh           pg_dump backup (npm run db:backup)
+│   ├── restore.sh          pg_restore (npm run db:restore)
+│   └── schedule-backup.sh  daily automatic backup with cron
 ├── docs/
 │   ├── er-diagram.png/.svg/.mmd      full ER diagram
 │   ├── er-conceptual.png/.mmd        entities and relationships only
@@ -307,7 +378,7 @@ All endpoints start with `/api`. 🔒 means you must be logged in; the role is s
 
 ## Testing
 
-`server/test/flow.test.js` runs the whole defense scenario automatically against the real database: **23 checks**. They include the rules that must **fail**, such as a duplicate application, someone else's resume, a not-allowed status change, a wrong salary range, another company trying to read a candidate, and a non-PDF file.
+`server/test/flow.test.js` runs the whole defense scenario automatically against the real database: **25 checks**. They include the rules that must **fail**, such as a duplicate application, someone else's resume, a not-allowed status change, a wrong salary range, another company trying to read a candidate, a non-PDF file, SQL injection attempts and a fake login token.
 
 ```bash
 npm run db:reset       # the test uses the sample data
@@ -315,7 +386,7 @@ npm start              # in one Terminal window
 npm test               # in a second Terminal window
 ```
 
-Expected result: `All 23 checks passed.`
+Expected result: `All 25 checks passed.`
 
 To see the SQL directly in `psql`, including the expected errors:
 

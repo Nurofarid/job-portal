@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import path from 'node:path';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,7 +16,9 @@ import applicationRoutes from './routes/applications.js';
 import reportRoutes from './routes/reports.js';
 
 const app = express();
-app.use(cors());
+// Security headers (stop the site being framed, sniffing content types, etc.)
+app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+app.use(cors({ origin: process.env.CLIENT_ORIGIN || ['http://localhost:5173', 'http://localhost:4000'] }));
 app.use(express.json({ limit: '1mb' }));
 
 app.get('/api/health', asyncRoute(async (req, res) => {
@@ -36,6 +39,13 @@ if (fs.existsSync(clientDist)) {
 app.use(errorHandler);
 
 const port = Number(process.env.PORT) || 4000;
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`Job Portal API running on http://localhost:${port}`);
+});
+server.on('error', (err) => {
+  if (err.code === 'EADDRINUSE') {
+    console.error(`Port ${port} is already in use. Is the server already running in another Terminal window?`);
+    process.exit(1);
+  }
+  throw err;
 });

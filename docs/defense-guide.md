@@ -20,6 +20,7 @@ After each step, a short `psql` query proves that the data really is in the data
 cd ~/job-portal
 brew services start postgresql@18
 npm run db:reset        # clean database with sample data
+npm run db:backup       # fresh backup, so you can show one if asked
 npm run build
 npm start               # leave this Terminal window open
 ```
@@ -172,3 +173,22 @@ Everything lives in one place: one backup covers all the data, and the professor
 
 **How are passwords stored?**
 Only as **bcrypt hashes**, never as plain text. After login the server signs a JWT token that the browser sends with every request.
+
+**How often does the system make a backup?**
+Automatically **every day at 02:00**, with `pg_dump`, turned on with `npm run db:schedule-backup`. The last **7 days** are kept and older backups are deleted. A manual backup can be made any time with `npm run db:backup`, and `npm run db:restore` brings the data back in one transaction. Between backups, PostgreSQL's write-ahead log (WAL) keeps every committed transaction safe after a crash. That is the *D* (Durability) in ACID. *(Show it: run `npm run db:backup`, then `ls backups`.)*
+
+**How is the system protected against SQL injection?**
+Every query uses **parameters** (`$1`, `$2` …) instead of gluing the user's text into the SQL. PostgreSQL receives the SQL and the values separately, so input like `' OR '1'='1` is only ever treated as text, never run as code. The automatic test tries `' OR '1'='1' --` on the login form and `'; DROP TABLE users; --` in the search box, and both do nothing.
+
+**How is it protected against hackers in general?**
+- Passwords are stored as **bcrypt hashes**.
+- Logins use signed **JWT tokens**; a fake token is rejected.
+- Every request checks the **role** and **ownership**, so a company only sees its own candidates.
+- After **10 wrong passwords** in 15 minutes, login is blocked.
+- Uploads must be real PDFs under 5 MB.
+- `helmet` adds **security headers**.
+- Secrets live in `.env`, which is never put on GitHub.
+- The database constraints and the trigger stop bad data even if the code had a bug.
+
+**Which labs did you use?**
+All of Labs 03–17 from my `psql-practice` repository. The README has a table that lists where each one is used. The main ones are: Lab 06–08 for the tables, keys and constraints; Lab 09 for the ER diagram and normalization; Lab 13 for the reports; Lab 14 for the JOINs; Lab 15 for the subqueries and the CTE; Lab 16 for the transactions; Lab 17 for the backups.
