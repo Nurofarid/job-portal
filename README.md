@@ -19,12 +19,13 @@ A web application that connects **job seekers** and **employers**. Companies reg
 7. [Security](#security)
 8. [Backups](#backups)
 9. [Course labs used in this project](#course-labs-used-in-this-project)
-10. [Project structure](#project-structure)
-11. [How to run it](#how-to-run-it)
-12. [Sample accounts](#sample-accounts)
-13. [API endpoints](#api-endpoints)
-14. [Testing](#testing)
-15. [Screenshots](#screenshots)
+10. [Oracle University training](#oracle-university-training)
+11. [Project structure](#project-structure)
+12. [How to run it](#how-to-run-it)
+13. [Sample accounts](#sample-accounts)
+14. [API endpoints](#api-endpoints)
+15. [Testing](#testing)
+16. [Screenshots](#screenshots)
 
 ---
 
@@ -80,6 +81,7 @@ A web application that connects **job seekers** and **employers**. Companies reg
 | History of status changes | Table `application_status_history`. Every change is written in the same transaction as the status update |
 | Real database, not static data | Every page reads from and writes to PostgreSQL through the API |
 | Defense scenario | [`docs/defense-guide.md`](docs/defense-guide.md): a step-by-step script |
+| Oracle training (19 hours) | See [Oracle University training](#oracle-university-training) |
 | Protection against SQL injection and attacks | See [Security](#security) |
 | Backup and restore | `npm run db:backup`, `npm run db:restore`, automatic daily backup. See [Backups](#backups) |
 
@@ -234,6 +236,32 @@ Every lab of the course is used somewhere in the project. The labs are in my rep
 
 ---
 
+## Oracle University training
+
+As part of the course, I completed the required **19 hours** of Oracle database training on Oracle University MyLearn: **12 courses**.
+
+![Oracle MyLearn dashboard: 19 hours, 12 courses](docs/oracle/01_dashboard.png)
+
+Completed at 100% (selection):
+- Oracle Database Explorer (learning path)
+- Introduction to Oracle Database
+- Accessing an Oracle Database
+- Creating an Oracle Database by Using DBCA
+- Starting Up and Shutting Down a Database Instance
+- Introduction to SQL
+- RDBMS Concepts
+- Human Resources (HR) Schema
+- Writing SQL Statements
+- Arithmetic Expressions in SQL Statements
+
+The full progress history:
+
+![Progress and history, part 1](docs/oracle/02_progress.png)
+![Progress and history, part 2](docs/oracle/03_progress.png)
+![Progress and history, part 3](docs/oracle/04_progress.png)
+
+---
+
 ## Project structure
 
 ```
@@ -252,6 +280,7 @@ job-portal/
 │   ├── er-diagram.png/.svg/.mmd      full ER diagram
 │   ├── er-conceptual.png/.mmd        entities and relationships only
 │   ├── defense-guide.md              step-by-step demo script for the defense
+│   ├── oracle/                       Oracle University training screenshots
 │   └── screenshots/
 ├── server/                 Node.js + Express API
 │   ├── .env.example
